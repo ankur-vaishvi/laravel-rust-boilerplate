@@ -1,0 +1,17 @@
+meta {
+  name: Health
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/up
+  body: none
+  auth: none
+}
+
+tests {
+  test("app is up", function () {
+    expect(res.status).to.equal(200);
+  });
+}

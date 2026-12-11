@@ -1,0 +1,72 @@
+name: laravel-rust-boilerplate
+
+services:
+    app:
+        build:
+            context: .
+            target: dev
+            args:
+                UID: ${UID:-1000}
+                GID: ${GID:-1000}
+        ports:
+            - '${APP_PORT:-8000}:8000'
+            - '${VITE_PORT:-5173}:${VITE_PORT:-5173}'
+        environment:
+            SERVER_HOST: 0.0.0.0
+            SERVER_PORT: 8000
+            VITE_HOST: 0.0.0.0
+            VITE_PORT: ${VITE_PORT:-5173}
+            DB_CONNECTION: postgres
+            DATABASE_URL: postgres://postgres:password@postgres:5432/laravel
+            REDIS_URL: redis://redis:6379
+            MAIL_MAILER: mailpit
+            MAILPIT_URL: http://mailpit:8025
+        volumes:
+            - .:/app
+            - target:/app/target
+            - node_modules:/app/node_modules
+            - cargo:/home/app/.cargo
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            mailpit:
+                condition: service_started
+
+    postgres:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_PASSWORD: password
+            POSTGRES_DB: laravel
+        ports:
+            - '${FORWARD_DB_PORT:-5432}:5432'
+        volumes:
+            - postgres:/var/lib/postgresql
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-U', 'postgres']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    redis:
+        image: redis:8-alpine
+        volumes:
+            - redis:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    mailpit:
+        image: axllent/mailpit:latest
+        ports:
+            - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
+
+volumes:
+    target:
+    node_modules:
+    cargo:
+    postgres:
+    redis:
