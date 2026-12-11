@@ -21,6 +21,15 @@ services:
             REDIS_URL: redis://redis:6379
             MAIL_MAILER: mailpit
             MAILPIT_URL: http://mailpit:8025
+            FILESYSTEM_DISK: s3
+            AWS_ACCESS_KEY_ID: test
+            AWS_SECRET_ACCESS_KEY: test
+            AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+            AWS_BUCKET: ${AWS_BUCKET:-local-bucket}
+            AWS_ENDPOINT: http://localstack:4566
+            AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+            # The browser can't resolve "localstack", so public URLs go through the host port.
+            AWS_URL: http://localhost:${FORWARD_LOCALSTACK_PORT:-4566}/${AWS_BUCKET:-local-bucket}
         volumes:
             - .:/app
             - target:/app/target
@@ -33,6 +42,8 @@ services:
                 condition: service_healthy
             mailpit:
                 condition: service_started
+            localstack:
+                condition: service_healthy
 
     postgres:
         image: postgres:18-alpine
@@ -64,9 +75,29 @@ services:
         ports:
             - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
 
+    localstack:
+        image: localstack/localstack:4.9
+        ports:
+            - '${FORWARD_LOCALSTACK_PORT:-4566}:4566'
+        environment:
+            SERVICES: s3
+            AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+            AWS_BUCKET: ${AWS_BUCKET:-local-bucket}
+            PERSISTENCE: 1
+            LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+        volumes:
+            - localstack:/var/lib/localstack
+            - ./docker/localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro
+        healthcheck:
+            test: ['CMD-SHELL', 'awslocal s3api head-bucket --bucket "$$AWS_BUCKET"']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
 volumes:
     target:
     node_modules:
     cargo:
     postgres:
     redis:
+    localstack:

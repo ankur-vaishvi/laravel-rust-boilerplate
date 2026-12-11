@@ -1,6 +1,6 @@
 # Laravel Rust Boilerplate
 
-Laravel for Rust + Inertia + Vue 3 + TypeScript + Tailwind, with PostgreSQL, Redis and Mailpit, all running in Docker.
+Laravel for Rust + Inertia + Vue 3 + TypeScript + Tailwind, with PostgreSQL, Redis, Mailpit and LocalStack (S3), all running in Docker.
 
 ## Requirements
 
@@ -27,8 +27,9 @@ On first start the `app` container installs npm packages, generates `APP_KEY`, a
 | Mailpit inbox        | http://localhost:8025                          |
 | PostgreSQL           | `localhost:5432` (user `postgres`, password `password`, db `laravel`) |
 | Redis                | internal only (`redis:6379`)                   |
+| LocalStack (S3)      | http://localhost:4566 (bucket `local-bucket`)  |
 
-If a port is already taken on your machine, change `APP_PORT`, `VITE_PORT`, `FORWARD_DB_PORT` or `FORWARD_MAILPIT_DASHBOARD_PORT` in `.env` and run `make up`.
+If a port is already taken on your machine, change `APP_PORT`, `VITE_PORT`, `FORWARD_DB_PORT`, `FORWARD_MAILPIT_DASHBOARD_PORT` or `FORWARD_LOCALSTACK_PORT` in `.env` and run `make up`.
 
 ## Everyday commands
 
@@ -49,6 +50,16 @@ Code changes in `src/` rebuild and restart the server automatically; changes in 
 ## Mail
 
 In Docker, `MAIL_MAILER=mailpit` sends every email to Mailpit (see `src/mail.rs`). Open http://localhost:8025 to read them.
+
+## File uploads (S3 via LocalStack)
+
+In Docker, the default disk is `s3` (`FILESYSTEM_DISK=s3`), backed by [LocalStack](https://www.localstack.cloud). On startup it creates the `local-bucket` bucket with public read and CORS enabled, so `laravel::storage` calls work exactly like real S3. Files persist in the `localstack` volume.
+
+```bash
+docker compose exec localstack awslocal s3 ls s3://local-bucket --recursive
+```
+
+For production, point the `AWS_*` variables at your real bucket and leave `AWS_ENDPOINT` empty.
 
 ## API testing with Bruno
 
